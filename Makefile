@@ -1,6 +1,7 @@
 # Local shortcuts. CI uses the same scripts, so "works on my machine" == "works in CI".
 ENV ?= dev
 REGION ?= ap-southeast-2
+export AWS_REGION := $(REGION)
 STATE_BUCKET ?= $(shell cd bootstrap && terraform output -raw state_bucket 2>/dev/null)
 
 .PHONY: install test lint build bootstrap init plan apply deploy url destroy

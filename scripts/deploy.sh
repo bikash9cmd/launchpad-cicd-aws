@@ -5,8 +5,10 @@
 #   2. Send CANARY_PERCENT of live traffic to the new version (weighted alias).
 #   3. Generate smoke traffic for CANARY_SECONDS and watch:
 #        - smoke test responses (must be HTTP 200)
-#        - Errors metric for the new version only (ExecutedVersion dimension)
-#        - the function's errors alarm
+#        - Errors metric for the new version only (ExecutedVersion dimension): crashes/timeouts
+#        - the API's 5xx errors alarm
+#      Smoke tests matter most: app exceptions become HTTP 500s, which Lambda's
+#      Errors metric does not count.
 #   4. Healthy  -> promote: alias points 100% to the new version.
 #      Unhealthy -> roll back: remove the weight, alias stays on the old version.
 #
@@ -42,7 +44,7 @@ fi
 rollback() {
   log "ROLLBACK: $1"
   aws lambda update-alias --function-name "$FUNCTION" --name "$ALIAS" \
-    --function-version "$OLD_VERSION" --routing-config 'AdditionalVersionWeights={}' >/dev/null
+    --function-version "$OLD_VERSION" --routing-config '{"AdditionalVersionWeights":{}}' >/dev/null
   log "Alias $ALIAS back on version $OLD_VERSION. Release $NEW_VERSION was NOT promoted."
   exit 1
 }
@@ -51,7 +53,7 @@ WEIGHT=$(python3 -c "print($CANARY_PERCENT / 100)")
 log "Canary: sending ${CANARY_PERCENT}% of traffic to version $NEW_VERSION for ${CANARY_SECONDS}s"
 aws lambda update-alias --function-name "$FUNCTION" --name "$ALIAS" \
   --function-version "$OLD_VERSION" \
-  --routing-config "AdditionalVersionWeights={\"$NEW_VERSION\"=$WEIGHT}" >/dev/null
+  --routing-config "{\"AdditionalVersionWeights\":{\"$NEW_VERSION\":$WEIGHT}}" >/dev/null
 
 START=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 END_AT=$(( $(date +%s) + CANARY_SECONDS ))
@@ -83,5 +85,5 @@ python3 -c "import sys; sys.exit(0 if float('$NEW_ERRORS') == 0 else 1)" || roll
 
 log "Canary healthy. Promoting version $NEW_VERSION to 100%."
 aws lambda update-alias --function-name "$FUNCTION" --name "$ALIAS" \
-  --function-version "$NEW_VERSION" --routing-config 'AdditionalVersionWeights={}' >/dev/null
+  --function-version "$NEW_VERSION" --routing-config '{"AdditionalVersionWeights":{}}' >/dev/null
 log "Done: $ALIAS -> version $NEW_VERSION"

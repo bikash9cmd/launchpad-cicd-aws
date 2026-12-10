@@ -60,6 +60,14 @@ Already: error and p95 latency alarms on the alias, API 4xx/5xx, a dashboard, SN
 Next: structured JSON logs with request IDs, X-Ray tracing, and an SLO (e.g. 99.9%
 success) with burn-rate alerts instead of single-error alarms.
 
+**What went wrong while building it?**
+Testing rollback with a deliberately broken build, the canary caught it through smoke
+tests, but Lambda's `Errors` metric stayed at 0. FastAPI catches the exception and returns
+a normal HTTP 500, so to Lambda the invocation succeeded. An alarm on Lambda errors would
+never have fired for an application bug. I changed the main alarm to API Gateway `5xx`
+(what users experience) and kept a separate Lambda-errors alarm for crashes and timeouts.
+Lesson: alarm on the symptom users feel, and test your alarms by breaking things on purpose.
+
 **What did you learn building it?**
 Separating ownership (Terraform vs. pipeline) is what makes infrastructure as code and
 fast releases work together. Also, measure the canary by *version*, not by function, or

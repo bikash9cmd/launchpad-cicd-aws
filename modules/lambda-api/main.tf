@@ -155,12 +155,15 @@ resource "aws_sns_topic_subscription" "email" {
   endpoint  = var.alarm_email
 }
 
-# Any error on the live alias. The deploy script also checks this alarm during a canary.
+# User-facing errors: HTTP 5xx returned by the API.
+# Lesson learned in testing: FastAPI catches exceptions and returns a normal 500
+# response, so Lambda's own "Errors" metric stays at 0 for application bugs.
+# The 5xx count at API Gateway is what users actually experience.
 resource "aws_cloudwatch_metric_alarm" "errors" {
   alarm_name          = "${local.name}-errors"
-  alarm_description   = "Lambda ${local.name} (alias live) is returning errors."
-  namespace           = "AWS/Lambda"
-  metric_name         = "Errors"
+  alarm_description   = "API ${local.name} is returning HTTP 5xx errors (function ${local.name}, alias live)."
+  namespace           = "AWS/ApiGateway"
+  metric_name         = "5xx"
   statistic           = "Sum"
   period              = 60
   evaluation_periods  = 1
@@ -168,11 +171,29 @@ resource "aws_cloudwatch_metric_alarm" "errors" {
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = "notBreaching"
   dimensions = {
+    ApiId = aws_apigatewayv2_api.this.id
+  }
+  alarm_actions = [aws_sns_topic.alarms.arn]
+  ok_actions    = [aws_sns_topic.alarms.arn]
+}
+
+# Crashes, timeouts and out-of-memory: failures of the function itself.
+resource "aws_cloudwatch_metric_alarm" "lambda_errors" {
+  alarm_name          = "${local.name}-lambda-errors"
+  alarm_description   = "Lambda ${local.name} (alias live) crashed, timed out or ran out of memory."
+  namespace           = "AWS/Lambda"
+  metric_name         = "Errors"
+  statistic           = "Sum"
+  period              = 60
+  evaluation_periods  = 1
+  threshold           = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  dimensions = {
     FunctionName = aws_lambda_function.this.function_name
     Resource     = "${aws_lambda_function.this.function_name}:${aws_lambda_alias.live.name}"
   }
   alarm_actions = [aws_sns_topic.alarms.arn]
-  ok_actions    = [aws_sns_topic.alarms.arn]
 }
 
 resource "aws_cloudwatch_metric_alarm" "latency" {
@@ -241,7 +262,7 @@ resource "aws_cloudwatch_dashboard" "this" {
         type = "alarm", x = 12, y = 6, width = 12, height = 6
         properties = {
           title  = "Alarms"
-          alarms = [aws_cloudwatch_metric_alarm.errors.arn, aws_cloudwatch_metric_alarm.latency.arn]
+          alarms = [aws_cloudwatch_metric_alarm.errors.arn, aws_cloudwatch_metric_alarm.lambda_errors.arn, aws_cloudwatch_metric_alarm.latency.arn]
         }
       },
     ]

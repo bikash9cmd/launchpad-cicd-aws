@@ -84,7 +84,7 @@ Read `modules/lambda-api/main.tf` top to bottom. Key ideas:
 3. **`ignore_changes`.** Terraform owns infrastructure; the pipeline owns code. Without
    `ignore_changes` on the code and alias version, every `terraform apply` would undo the last deploy.
 4. **HTTP API with throttling** (10 req/s, burst 20) and JSON access logs.
-5. **Alarms on the alias:** any error in a minute, or p95 latency over 3 s, notifies SNS.
+5. **Alarms:** any API 5xx in a minute (`errors`), any Lambda crash/timeout (`lambda-errors`), or p95 latency over 3 s notifies SNS. Why 5xx and not Lambda `Errors`? FastAPI turns exceptions into normal 500 responses, so Lambda reports success. I found this by deploying a broken build on purpose.
 6. **Dashboard** with invocations, errors, latency, 4xx/5xx and alarm status.
 
 ```bash

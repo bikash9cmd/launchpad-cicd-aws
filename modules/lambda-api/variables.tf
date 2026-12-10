@@ -62,7 +62,7 @@ variable "throttle_rate" {
 }
 
 variable "error_threshold" {
-  description = "Errors per minute that put the errors alarm into ALARM."
+  description = "HTTP 5xx responses per minute that put the errors alarm into ALARM."
   type        = number
   default     = 1
 }
