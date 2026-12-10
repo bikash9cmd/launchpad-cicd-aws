@@ -88,7 +88,7 @@ Read `modules/lambda-api/main.tf` top to bottom. Key ideas:
 6. **Dashboard** with invocations, errors, latency, 4xx/5xx and alarm status.
 
 ```bash
-make plan ENV=dev     # read the plan: about 17 resources
+make plan ENV=dev     # read the plan: about 16 resources
 make apply ENV=dev
 curl "$(make -s url)/hello?name=Ycotek"
 ```
