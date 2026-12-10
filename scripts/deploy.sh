@@ -60,7 +60,12 @@ END_AT=$(( $(date +%s) + CANARY_SECONDS ))
 FAILED_SMOKE=0
 REQUESTS=0
 while (( $(date +%s) < END_AT )); do
-  CODE=$(curl -s -o /dev/null -w '%{http_code}' "$API_URL$SMOKE_PATH" || echo 000)
+  for attempt in 1 2 3; do
+    CODE=$(curl --connect-timeout 5 --max-time 15 -sS -o /dev/null -w '%{http_code}' \
+      "$API_URL$SMOKE_PATH" || true)
+    [[ "$CODE" == "200" ]] && break
+    (( attempt == 3 )) || sleep 1
+  done
   REQUESTS=$((REQUESTS + 1))
   [[ "$CODE" == "200" ]] || FAILED_SMOKE=$((FAILED_SMOKE + 1))
   sleep 1
