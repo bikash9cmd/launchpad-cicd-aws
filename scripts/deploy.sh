@@ -49,6 +49,16 @@ rollback() {
   exit 1
 }
 
+# Baseline: the CURRENT version must answer before we test a new one. Otherwise a
+# brand-new API that is still propagating (first prod deploy) looks like a bad release.
+log "Baseline check: waiting for $SMOKE_PATH to return 200 on version $OLD_VERSION"
+for attempt in $(seq 1 30); do
+  CODE=$(curl -s -o /dev/null -w '%{http_code}' "$API_URL$SMOKE_PATH" || echo 000)
+  [[ "$CODE" == "200" ]] && break
+  sleep 2
+done
+[[ "$CODE" == "200" ]] || { log "Baseline never became healthy (last HTTP $CODE). Not a canary problem; aborting."; exit 1; }
+
 WEIGHT=$(python3 -c "print($CANARY_PERCENT / 100)")
 log "Canary: sending ${CANARY_PERCENT}% of traffic to version $NEW_VERSION for ${CANARY_SECONDS}s"
 aws lambda update-alias --function-name "$FUNCTION" --name "$ALIAS" \
@@ -62,7 +72,10 @@ REQUESTS=0
 while (( $(date +%s) < END_AT )); do
   CODE=$(curl -s -o /dev/null -w '%{http_code}' "$API_URL$SMOKE_PATH" || echo 000)
   REQUESTS=$((REQUESTS + 1))
-  [[ "$CODE" == "200" ]] || FAILED_SMOKE=$((FAILED_SMOKE + 1))
+  if [[ "$CODE" != "200" ]]; then
+    FAILED_SMOKE=$((FAILED_SMOKE + 1))
+    log "smoke request $REQUESTS failed: HTTP $CODE"
+  fi
   sleep 1
 done
 log "Smoke traffic: $REQUESTS requests, $FAILED_SMOKE failed"
