@@ -38,6 +38,12 @@ variable "environment_variables" {
   default     = {}
 }
 
+variable "attach_extra_policy" {
+  description = "Set true when passing extra_policy_json. Separate bool because count can't depend on values only known after apply (e.g. an ARN inside the policy)."
+  type        = bool
+  default     = false
+}
+
 variable "extra_policy_json" {
   description = "Optional IAM policy JSON with extra permissions for the function."
   type        = string

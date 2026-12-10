@@ -38,7 +38,7 @@ resource "aws_iam_role_policy_attachment" "logs" {
 # Extra, app-specific permissions (e.g. Bedrock for Sahayak). Least privilege:
 # callers pass exactly the statements they need.
 resource "aws_iam_role_policy" "extra" {
-  count  = var.extra_policy_json == null ? 0 : 1
+  count  = var.attach_extra_policy ? 1 : 0 # a plain bool: count must be known at plan time
   name   = "${local.name}-extra"
   role   = aws_iam_role.lambda.id
   policy = var.extra_policy_json
