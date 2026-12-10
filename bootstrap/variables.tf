@@ -8,10 +8,20 @@ variable "github_owner" {
   default = "bikash9cmd"
 }
 
+variable "github_owner_id" {
+  description = "Numeric GitHub user ID: gh api users/<owner> -q .id"
+  type        = string
+  default     = "202381251"
+}
+
 variable "github_repos" {
-  description = "Repos allowed to deploy into this account."
-  type        = list(string)
-  default     = ["launchpad-cicd-aws", "sahayak-rag-llmops", "oncall-buddy-aws"]
+  description = "Repos allowed to deploy into this account, name => numeric repo ID (gh api repos/<owner>/<repo> -q .id)."
+  type        = map(string)
+  default = {
+    "launchpad-cicd-aws" = "1491629599"
+    "sahayak-rag-llmops" = "1491629811"
+    "oncall-buddy-aws"   = "1491629992"
+  }
 }
 
 variable "project_prefixes" {

@@ -86,10 +86,15 @@ data "aws_iam_policy_document" "github_trust" {
       values   = ["sts.amazonaws.com"]
     }
     # Only these repositories (any branch, PR or environment) can assume the role.
+    # GitHub's immutable subject format includes the numeric owner and repo IDs:
+    #   repo:<owner>@<owner_id>/<repo>@<repo_id>:<ref|environment|pull_request>
+    # If a repo is deleted and someone recreates one with the same name, its ID
+    # differs, so it still cannot assume this role.
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = [for repo in var.github_repos : "repo:${var.github_owner}/${repo}:*"]
+      values = [for repo, id in var.github_repos :
+      "repo:${var.github_owner}@${var.github_owner_id}/${repo}@${id}:*"]
     }
   }
 }

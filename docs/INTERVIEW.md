@@ -68,6 +68,13 @@ never have fired for an application bug. I changed the main alarm to API Gateway
 (what users experience) and kept a separate Lambda-errors alarm for crashes and timeouts.
 Lesson: alarm on the symptom users feel, and test your alarms by breaking things on purpose.
 
+**Your first pipeline run failed. Why?**
+OIDC login was denied. GitHub now issues *immutable* subject claims that include numeric
+IDs: `repo:bikash9cmd@202381251/launchpad-cicd-aws@1491629599:...`. My trust policy
+matched only the old `repo:owner/name` format. I switched it to the ID format, which is
+stronger: if a repo is deleted and someone recreates one with the same name, its ID differs,
+so it still can't assume the deploy role.
+
 **What did you learn building it?**
 Separating ownership (Terraform vs. pipeline) is what makes infrastructure as code and
 fast releases work together. Also, measure the canary by *version*, not by function, or
